@@ -1,0 +1,11 @@
+{
+  "name": "VoidLink starts and shows its host screen",
+  "bundle": "com.maxphilpott.voidlink",
+  "collect": ["vl-trace.log"],
+  "steps": [
+    {"wait": {"vc": "MainFrameViewController"}, "timeout": 30},
+    {"sleep": 2},
+    {"shot": "host-screen"},
+    {"tree": "host-screen"}
+  ]
+}

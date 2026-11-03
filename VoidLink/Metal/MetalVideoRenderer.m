@@ -646,7 +646,13 @@ static void setCurrentColorSpaceName(NSString *name) {
                     planes, (unsigned long)_videoPipelinePixelFormat[planes], (unsigned long)framebufferPixelFormat);
             }
             MTLRenderPipelineDescriptor *pipelineDesc = [MTLRenderPipelineDescriptor new];
+#ifdef VL_LINUX_BUILD
+            // No metal compiler on Linux: shaders ship as source (linux/shim/VLRuntimeShims.m).
+            extern id VLDefaultShaderLibrary(id<MTLDevice> device);
+            id<MTLLibrary> defaultLibrary = VLDefaultShaderLibrary(_device);
+#else
             id<MTLLibrary> defaultLibrary = [_device newDefaultLibrary];
+#endif
 
             // RGB shaders
             id<MTLFunction> vertexVsDraw = [defaultLibrary newFunctionWithName:@"vs_draw"];

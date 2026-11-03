@@ -1,0 +1,82 @@
+{
+  "name": "VoidLink starts a stream that fills the screen",
+  "bundle": "com.maxphilpott.voidlink",
+  "collect": [
+    "vl-trace.log"
+  ],
+  "steps": [
+    {
+      "wait": {
+        "text": {
+          "contains": "Max-PC"
+        }
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 3
+    },
+    {
+      "tap": {
+        "text": {
+          "contains": "Launch"
+        }
+      }
+    },
+    {
+      "tap": {
+        "text": "Resume App"
+      },
+      "timeout": 3,
+      "optional": true
+    },
+    {
+      "wait": {
+        "vc": "StreamFrameViewController"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 8
+    },
+    {
+      "fills": {
+        "class": "MetalView"
+      }
+    },
+    {
+      "fills": {
+        "class": "StreamView"
+      }
+    },
+    {
+      "assertNot": {
+        "alert": "Connection Error"
+      }
+    },
+    {
+      "shot": "streaming"
+    },
+    {
+      "tree": "streaming"
+    },
+    {
+      "call": "StreamFrameViewController",
+      "selector": "disconnectAndQuitApp"
+    },
+    {
+      "wait": {
+        "vc": "MainFrameViewController"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 5
+    },
+    {
+      "assertNot": {
+        "alert": "Connection Error"
+      }
+    }
+  ]
+}

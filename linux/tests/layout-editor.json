@@ -1,0 +1,43 @@
+{
+  "name": "VoidLink layout editor opens with its storyboard connections intact",
+  "bundle": "com.maxphilpott.voidlink",
+  "collect": [
+    "vl-trace.log"
+  ],
+  "steps": [
+    {
+      "wait": {
+        "vc": "MainFrameViewController"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 2
+    },
+    {
+      "bar": "left",
+      "index": 0
+    },
+    {
+      "sleep": 1.5
+    },
+    {
+      "call": "SettingsViewController",
+      "selector": "invokeOscLayout"
+    },
+    {
+      "sleep": 2.5
+    },
+    {
+      "wait": {
+        "class": "ToolBarContainerView"
+      }
+    },
+    {
+      "shot": "editor"
+    },
+    {
+      "tree": "editor"
+    }
+  ]
+}
