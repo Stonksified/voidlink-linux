@@ -1,0 +1,19 @@
+{
+  "name": "VoidLink finds the PC over mDNS",
+  "bundle": "com.maxphilpott.voidlink",
+  "hooks": "stream_hooks.py",
+  "steps": [
+    {
+      "wait": {
+        "text": {
+          "contains": "Max-PC"
+        }
+      },
+      "timeout": 30
+    },
+    {
+      "hook": "discovery",
+      "timeout": 30
+    }
+  ]
+}

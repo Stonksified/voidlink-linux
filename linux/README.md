@@ -58,6 +58,29 @@ Turn LiveContainer's multitask mode off for VoidLink. VoidLink hides the status 
 but in multitask mode the host window still draws one over the toolbar. `ipadctl` keeps this setting
 (`MultitaskSpecified = 1` in `LCAppInfo.plist`) across updates.
 
+## Running every test
+
+    python3 linux/test_all.py              # everything, with no one at the iPad or the PC
+    python3 linux/test_all.py --no-stream  # leave the PC alone
+
+It needs the iPad unlocked on USB and, for streams, a display on and Sunshine running, and it stops at once if not.
+It puts the everyday copy back at the end and exits non-zero if anything failed.
+
+| Check | How it's proved |
+|---|---|
+| Keyboard, mouse, touch, controller | Sent through the app, then read from Sunshine's virtual device on the PC |
+| Nothing reaches the desktop | The devices are grabbed first, and a second reader fails the test if it sees an event |
+| Audio | A 1 kHz tone played into Sunshine's sink is measured, with its pitch, as the app hands it to iOS |
+| 60 fps under motion | A small spinning cube on the PC for a few seconds, read from the app's own stats |
+| PC discovery | The app's mDNS browser has to find the PC |
+
+The frame rate needs a free GPU. If another program has it over 50% busy, such as a local model, a low figure is
+reported as "not checked" and doesn't fail the run.
+
+Limits: the agent can touch for real and iOS provides a real virtual controller, but it can't create hardware
+keyboard or mouse events, so those start at the app's handlers, not at the Bluetooth or USB device. Audio is
+measured before iOS plays it, so nothing checks the speakers. Nothing judges picture quality.
+
 ## Tests that affect the PC
 
 `linux/tests/stream.json` starts a real session on the host. On Max-PC, Launch can start "iPad laptop", whose
@@ -66,7 +89,8 @@ user has agreed and isn't using the PC. If a run leaves the displays off, `~/.lo
 restores them. Stream tests fail with a `Connection Error` if the PC has no display on. `stream-desktop.json` uses the `desktop` app, which has no prep scripts and leaves the displays
 alone, though it does move the PC's audio to Sunshine's sink for the session. Both stream tests resume a session
 that was left running, and quit it when they finish, which ends the session and restores the audio straight away.
-If a test is killed first, Sunshine takes about a minute to notice. `smoke.json` and `layout-editor.json` don't start a stream.
+If a test is killed first, Sunshine takes about a minute to notice. `stream-input.json` does the same and also shows the small cube for a few seconds. `test_all.py` never runs
+`stream.json`. `smoke.json`, `layout-editor.json` and `discovery.json` don't start a stream.
 
 ## Rebuilding after a toolchain update
 

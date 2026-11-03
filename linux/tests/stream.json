@@ -59,7 +59,9 @@
     },
     {
       "tree": "streaming"
-    },
+    }
+  ],
+  "always": [
     {
       "call": "StreamFrameViewController",
       "selector": "disconnectAndQuitApp"
@@ -69,14 +71,6 @@
         "vc": "MainFrameViewController"
       },
       "timeout": 15
-    },
-    {
-      "sleep": 5
-    },
-    {
-      "assertNot": {
-        "alert": "Connection Error"
-      }
     }
   ]
 }

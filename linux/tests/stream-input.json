@@ -1,0 +1,110 @@
+{
+  "name": "VoidLink: input, audio and video all reach their destination in a desktop stream",
+  "bundle": "com.maxphilpott.voidlink",
+  "hooks": "stream_hooks.py",
+  "collect": [
+    "vl-trace.log"
+  ],
+  "steps": [
+    {
+      "wait": {
+        "text": {
+          "contains": "Max-PC"
+        }
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 8
+    },
+    {
+      "tap": {
+        "text": "Applications"
+      }
+    },
+    {
+      "wait": {
+        "text": "desktop"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 3
+    },
+    {
+      "tap": {
+        "text": "desktop"
+      }
+    },
+    {
+      "tap": {
+        "text": "Resume App"
+      },
+      "timeout": 3,
+      "optional": true
+    },
+    {
+      "wait": {
+        "vc": "StreamFrameViewController"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 6
+    },
+    {
+      "assert": {
+        "class": "StreamView"
+      }
+    },
+    {
+      "assertNot": {
+        "alert": "Connection Error"
+      }
+    },
+    {
+      "hook": "input_is_captured"
+    },
+    {
+      "hook": "keyboard"
+    },
+    {
+      "hook": "mouse"
+    },
+    {
+      "hook": "touch"
+    },
+    {
+      "hook": "gamepad"
+    },
+    {
+      "hook": "audio"
+    },
+    {
+      "hook": "nothing_leaked"
+    },
+    {
+      "hook": "video_under_motion"
+    },
+    {
+      "shot": "streaming"
+    },
+    {
+      "assertNot": {
+        "alert": "Connection Error"
+      }
+    }
+  ],
+  "always": [
+    {
+      "call": "StreamFrameViewController",
+      "selector": "disconnectAndQuitApp"
+    },
+    {
+      "wait": {
+        "vc": "MainFrameViewController"
+      },
+      "timeout": 15
+    }
+  ]
+}
