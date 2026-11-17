@@ -1,0 +1,95 @@
+{
+  "name": "VoidLink: a three-finger swipe on the screen reaches the PC as F22 + scrolling, not as touches",
+  "bundle": "com.maxphilpott.voidlink",
+  "hooks": "stream_hooks.py",
+  "collect": [
+    "vl-trace.log"
+  ],
+  "steps": [
+    {
+      "wait": {
+        "text": {
+          "contains": "Max-PC"
+        }
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 8
+    },
+    {
+      "tap": {
+        "text": "Applications"
+      }
+    },
+    {
+      "wait": {
+        "text": "desktop"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 3
+    },
+    {
+      "tap": {
+        "text": "desktop"
+      }
+    },
+    {
+      "tap": {
+        "text": "Resume App"
+      },
+      "timeout": 3,
+      "optional": true
+    },
+    {
+      "wait": {
+        "vc": "StreamFrameViewController"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 6
+    },
+    {
+      "assert": {
+        "class": "StreamView"
+      }
+    },
+    {
+      "assertNot": {
+        "alert": "Connection Error"
+      }
+    },
+    {
+      "hook": "input_is_captured"
+    },
+    {
+      "hook": "swipe3"
+    },
+    {
+      "hook": "two_fingers_still_touch"
+    },
+    {
+      "hook": "nothing_leaked"
+    },
+    {
+      "assertNot": {
+        "alert": "Connection Error"
+      }
+    }
+  ],
+  "always": [
+    {
+      "call": "StreamFrameViewController",
+      "selector": "disconnectAndQuitApp"
+    },
+    {
+      "wait": {
+        "vc": "MainFrameViewController"
+      },
+      "timeout": 15
+    }
+  ]
+}

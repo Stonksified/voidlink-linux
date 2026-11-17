@@ -193,6 +193,15 @@ rule link
 
     # App sources: project phase + Linux shims + SVGKit includes for ObjC
     shims = sorted(glob.glob('linux/shim/*.m') + glob.glob(f'{gen}/*.m'))
+    # Built-in remote tunnel (embedded Tailscale, linux/tunnel): needs Go; the app builds without it otherwise.
+    tunnel = shutil.which('go') is not None
+    if tunnel:
+        shims += sorted(glob.glob('linux/tunnel/objc/*.m'))
+        gosrc = sorted(glob.glob('linux/tunnel/*.go')) + ['linux/tunnel/go.mod', 'linux/tunnel/go.sum', 'linux/tunnel/build.sh']
+        n.write(f"rule gotunnel\n  command = linux/tunnel/build.sh $out {BIN}/clang {q(SDK)}\n  description = GO tunnel\n  pool = console\n")
+        n.write(f"build {B}/libvltunnel.a: gotunnel | {' '.join(esc(s) for s in gosrc)}\n")
+    else:
+        print('warning: go not found, building without the remote tunnel (linux/tunnel)')
     appflags = (f'{inc} {defs} -include VoidLink/Limelight-Prefix.pch -std=gnu17 -I {q(sv)}/include -I {cl}/include')
     cxx = []
     plain = []
@@ -214,6 +223,8 @@ rule link
 
     # Link
     inputs = [swift_o] + res1 + res2 + [f'{B}/libmoonlight-common.a', f'{B}/libSVGKit.a', f'{B}/libCocoaLumberjack.a']
+    if tunnel:
+        inputs.append(f'{B}/libvltunnel.a')
     ldflags = (f'-Llibs/FFmpeg/lib/iOS -Llibs/SDL2/lib/iOS -Llibs/opus/lib/iOS -lavcodec -lavformat -lavutil -lSDL2 -lopus '
                f'-lxml2 -lz -lbz2 -liconv -lc++ -F {q(OPENSSL_FW)} -framework OpenSSL '
                f'-framework UIKit -framework Foundation -framework CoreData -framework CoreGraphics -framework CoreMotion '
@@ -222,6 +233,8 @@ rule link
                f'-framework CoreAudio -framework CoreVideo -framework CoreMedia -framework VideoToolbox -framework CoreHaptics '
                f'-framework SwiftUI -framework Combine -framework Security -framework CoreBluetooth -framework ImageIO '
                f'-framework MobileCoreServices -framework UniformTypeIdentifiers -framework CoreText -framework OpenGLES')
+    if tunnel:
+        ldflags += ' -lresolv -framework SystemConfiguration -framework Network'
     exe = f'{B}/VoidLink'
     n.write(f"build {exe}: link {' '.join(esc(i) for i in inputs)}\n  flags = {ldflags}\n")
     n.write(f'default {exe}\n')

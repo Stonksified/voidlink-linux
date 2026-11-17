@@ -313,7 +313,8 @@ import GameController
     
     @objc public static var pencilSectionAvailable: Bool = {
         let availableIds = ["com.voidlink.iOS", "com.voidlinkextreme.iOS", "com.voidlink.tf.debug10.iOS"]
-        return availableIds.contains(Bundle.main.bundleIdentifier ?? "") && isIPad
+        // A personal sideloaded build (see IAPManager.checkPurchaseInfo) gets it too.
+        return (availableIds.contains(Bundle.main.bundleIdentifier ?? "") || !isIAPAddonAvailable) && isIPad
     }()
     
     @objc public static let isGUIWidgetPickerAvailable: Bool = {

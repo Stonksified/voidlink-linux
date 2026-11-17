@@ -95,3 +95,18 @@ If a test is killed first, Sunshine takes about a minute to notice. `stream-inpu
 ## Rebuilding after a toolchain update
 
 See the compat library notes for swiftly's toolchain; `swift` won't start on CachyOS without them.
+
+## Built-in remote tunnel (`linux/tunnel`)
+
+VoidLink can't make a system VPN (NetworkExtension needs a paid team), so it embeds Tailscale (`tsnet`, userspace
+WireGuard) and forwards Sunshine's ports (TCP 47984/47989/48010, UDP 47998-48002/48010) from `127.0.0.1` to the PC's
+tailnet address. `objc/VLTunnel.m` swizzles `DiscoveryWorker` so `127.0.0.1` is the last address tried for a paired
+PC (never saved to the host's address pool), asks once to sign in to Tailscale, and shows "Remote tunnel: direct/relayed"
+when a stream goes through it. 127.0.0.1 isn't a private address, so moonlight-common-c streams in remote mode (1024-byte
+packets). Tailscale chooses direct UDP or its HTTPS (TCP 443) relays by itself.
+
+- Needs `go` at build time; without it the app builds without the tunnel. `build.sh` cross-compiles a c-archive.
+- Node `voidlink-ipad`; state and `tunnel.log` in Library/Application Support/VLTunnel:
+  `ipadctl logs --file "../Library/Application Support/VLTunnel/tunnel.log" com.maxphilpott.voidlink.G76SB49F95`
+- Off switch: user default `vlTunnelEnabled = NO` (also the "Turn off remote access" button in the sign-in prompt).
+- One PC only: the target is the first paired host seen (matched by name, then by known tailnet address).

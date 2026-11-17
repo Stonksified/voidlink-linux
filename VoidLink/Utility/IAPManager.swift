@@ -403,6 +403,13 @@ import UIKit
         completion: @escaping (PurchaseInfo) -> Void
     ) {
         let productID = product.productId()
+        // Personal sideloaded build (own bundle ID, no App Store product to check): the
+        // owner already bought the app, so the add-on counts as purchased.
+        if !PublicUtils.isIAPAddonAvailable {
+            let info = PurchaseInfo(status: .purchased, expirationDate: nil)
+            DispatchQueue.main.async { completion(info) }
+            return
+        }
         if #available(iOS 15.0, *) {
             Task {
                 var status: PurchaseStatus = .notPurchased

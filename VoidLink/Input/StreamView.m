@@ -70,6 +70,17 @@ static NSString * const KeyboardInputSentinel = @"\u200B";
     float lastMouseX;
     float lastMouseY;
     CGPoint lastScrollTranslation;
+    CGPoint scrollRemainder;        // sub-unit scroll left over, so slow scrolls aren't lost
+    CGFloat lastPinchScale;
+    CGFloat pinchRemainder;
+
+    // Three-finger swipes on the screen (see vlSwipeFilter:)
+    NSMutableSet<UITouch *> *swipeFingers;  // fingers on the screen right now
+    NSTimeInterval swipeFirstDown;          // when the first of them landed
+    BOOL swipeActive;                       // fingers belong to a swipe: none reach the touch handler
+    BOOL swipeHeld;                         // F22 is down on the host
+    BOOL swipeBypass;
+    CGPoint swipeRemainder;
     
     // Citrix X1 mouse support
     X1Mouse* x1mouse;
@@ -262,6 +273,14 @@ static NSString * const KeyboardInputSentinel = @"\u200B";
         continuousMouseWheelRecognizer.allowedScrollTypesMask = UIScrollTypeMaskContinuous;
         continuousMouseWheelRecognizer.allowedTouchTypes = @[@(UITouchTypeIndirectPointer)];
         [self addGestureRecognizer:continuousMouseWheelRecognizer];
+
+        // Trackpad pinches: sent to the host as scroll deltas while F23 is held;
+        // ipad-trackpad.py turns them back into a touchpad pinch. (iPadOS never hands
+        // 3/4-finger trackpad swipes to apps, even under Guided Access.)
+        UIPinchGestureRecognizer *pinchRecognizer = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(trackpadPinch:)];
+        pinchRecognizer.allowedTouchTypes = @[@(UITouchTypeIndirectPointer)];
+        pinchRecognizer.cancelsTouchesInView = NO;
+        [self addGestureRecognizer:pinchRecognizer];
         
         isPencilHovering = false;
     }
@@ -1361,6 +1380,8 @@ static CGFloat previousRollAngle = 0;
 #if TARGET_OS_TV
     return;
 #else
+    touches = [self vlSwipeFilter:touches withEvent:event];
+    if (touches.count == 0) return;
     // if (@available(iOS 13.4, *)) {
     // cancel restriction of native touch for iOS13.3 & lower
     if (touchMode == TouchModeNativeOnly) {
@@ -1533,6 +1554,8 @@ static CGFloat previousRollAngle = 0;
 
 - (void)touchesMoved:(NSSet *)touches withEvent:(UIEvent *)event {
 #if !TARGET_OS_TV
+    touches = [self vlSwipeFilter:touches withEvent:event];
+    if (touches.count == 0) return;
     
     if (touchMode == TouchModeNativeOnly) {
         [touchHandler touchesMoved:touches withEvent:event];
@@ -1699,10 +1722,29 @@ static CGFloat previousRollAngle = 0;
     }
 }
 
+// iPadOS cancels presses when it takes a shortcut for itself (Cmd+Tab, Cmd+Space,
+// Globe combos) or the app loses focus. Without a key-up the host keeps the key
+// (often Cmd/Ctrl) held, and every later click or key becomes a shortcut.
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    BOOL handled = NO;
+    if (@available(iOS 13.4, tvOS 13.4, *)) {
+        for (UIPress* press in presses) {
+            if ([KeyboardSupport sendKeyEventForPress:press down:NO]) {
+                handled = YES;
+            }
+        }
+    }
+    if (!handled) {
+        [super pressesCancelled:presses withEvent:event];
+    }
+}
+
 - (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event {
 #if TARGET_OS_TV
     return;
 #else
+    touches = [self vlSwipeFilter:touches withEvent:event];
+    if (touches.count == 0) return;
 
     if (touchMode == TouchModeNativeOnly) {
         [touchHandler touchesEnded:touches withEvent:event];
@@ -1749,6 +1791,10 @@ static CGFloat previousRollAngle = 0;
 }
 
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event {
+#if !TARGET_OS_TV
+    touches = [self vlSwipeFilter:touches withEvent:event];
+    if (touches.count == 0) return;
+#endif
     [touchHandler touchesCancelled:touches withEvent:event];
 #if !TARGET_OS_TV
     if (touchMode == TouchModeNativeOnly) return; //This is a native touch oriented fork, in pure native touch mode, this call back method deals with native touch only.
@@ -1824,38 +1870,141 @@ static CGFloat previousRollAngle = 0;
     }
 }
 
+static void VLTrackpadScrolled(void);
+#define VL_GESTURE_PINCH_KEY 0x86 // VK_F23
+#define VL_WHEEL_UNITS_PER_POINT 1.5 // 120 hi-res units = one notch = 80 points of finger travel
+
+// Sends a point delta as hi-res scroll, carrying the fraction that doesn't fit into whole units.
+static void VLSendScrollDelta(CGPoint delta, CGPoint *remainder) {
+    CGFloat y = delta.y * VL_WHEEL_UNITS_PER_POINT + remainder->y;
+    CGFloat x = delta.x * VL_WHEEL_UNITS_PER_POINT + remainder->x;
+    short sy = (short)MAX(MIN(trunc(y), SHRT_MAX), SHRT_MIN);
+    short sx = (short)MAX(MIN(trunc(x), SHRT_MAX), SHRT_MIN);
+    remainder->y = y - sy;
+    remainder->x = x - sx;
+    if (sy != 0) LiSendHighResScrollEvent(sy);
+    if (sx != 0) LiSendHighResHScrollEvent(-sx); // horizontal is reversed from vertical
+}
+
 - (void)mouseWheelMovedContinuous:(UIPanGestureRecognizer *)gesture {
-    switch (gesture.state) {
-        case UIGestureRecognizerStateBegan:
-        case UIGestureRecognizerStateChanged:
-            break;
-        
-        case UIGestureRecognizerStateEnded:
-        default:
-            // Ignore recognition failure and other states
-            lastScrollTranslation = CGPointMake(0, 0);
-            return;
+    if (gesture.state == UIGestureRecognizerStateBegan) {
+        lastScrollTranslation = CGPointZero;
+        scrollRemainder = CGPointZero;
     }
-    
-    CGPoint currentScrollTranslation = [gesture translationInView:self];
-    const short translationMultiplier = 120 * 20; // WHEEL_DELTA * 20
-    
-    {
-        short translationDeltaY = ((currentScrollTranslation.y - lastScrollTranslation.y) / self.bounds.size.height) * translationMultiplier;
-        if(settings.reverseMouseWheelDirection) translationDeltaY = - translationDeltaY;
-        if (translationDeltaY != 0) {
-            LiSendHighResScrollEvent(translationDeltaY);
-            lastScrollTranslation = currentScrollTranslation;
+    if (gesture.state != UIGestureRecognizerStateBegan && gesture.state != UIGestureRecognizerStateChanged) {
+        lastScrollTranslation = CGPointZero;
+        return;
+    }
+    CGPoint t = [gesture translationInView:self];
+    CGPoint d = CGPointMake(t.x - lastScrollTranslation.x, t.y - lastScrollTranslation.y);
+    lastScrollTranslation = t;
+    VLTrackpadScrolled();
+    if (settings.reverseMouseWheelDirection) d.y = -d.y;
+    VLSendScrollDelta(d, &scrollRemainder);
+}
+
+#if !TARGET_OS_TV
+#define VL_GESTURE_SWIPE_KEY 0x85 // VK_F22
+#define VL_SWIPE_FINGERS 3
+#define VL_SWIPE_LANDING_TIME 0.35 // all three fingers must land within this of the first
+#define VL_SWIPE_GAIN 1.0          // host finger travel per point, relative to trackpad scrolling
+
+// Three fingers on the screen are a Mac-style swipe (left/right = switch desktop,
+// up = overview, down = desktop grid) instead of three touches. The swipe is sent as
+// scrolling while F22 is held; on the host ipad-trackpad.py replays that as a
+// four-finger touchpad swipe which follows the fingers live, and ipad-touch.py cancels
+// the touches that had already been delivered before the third finger landed.
+// Returns the touches the normal handlers should still see.
+// Turn off with the user default vlThreeFingerSwipes = NO.
+- (NSSet *)vlSwipeFilter:(NSSet *)touches withEvent:(UIEvent *)event {
+    if (swipeBypass) return touches;
+    if (!swipeFingers) swipeFingers = [NSMutableSet set];
+    NSMutableSet *fingers = [NSMutableSet set];
+    for (UITouch *t in touches) if (t.type == UITouchTypeDirect) [fingers addObject:t];
+    if (fingers.count == 0) return touches;
+
+    // Drop fingers whose end we never saw.
+    for (UITouch *t in swipeFingers.allObjects)
+        if (t.phase == UITouchPhaseEnded || t.phase == UITouchPhaseCancelled) if (![fingers containsObject:t]) [swipeFingers removeObject:t];
+
+    BOOL wasActive = swipeActive;
+    CGPoint moved = CGPointZero;
+    for (UITouch *t in fingers) {
+        switch (t.phase) {
+            case UITouchPhaseBegan:
+                if (swipeFingers.count == 0) swipeFirstDown = t.timestamp;
+                [swipeFingers addObject:t];
+                break;
+            case UITouchPhaseEnded:
+            case UITouchPhaseCancelled:
+                [swipeFingers removeObject:t];
+                break;
+            default: {
+                CGPoint now = [t locationInView:self], before = [t previousLocationInView:self];
+                moved.x += now.x - before.x;
+                moved.y += now.y - before.y;
+                break;
+            }
         }
     }
 
-    {
-        short translationDeltaX = ((currentScrollTranslation.x - lastScrollTranslation.x) / self.bounds.size.width) * translationMultiplier;
-        if (translationDeltaX != 0) {
-            // Direction is reversed from vertical scrolling
-            LiSendHighResHScrollEvent(-translationDeltaX);
-            lastScrollTranslation = currentScrollTranslation;
+    id enabled = [NSUserDefaults.standardUserDefaults objectForKey:@"vlThreeFingerSwipes"];
+    if (!swipeActive && swipeFingers.count >= VL_SWIPE_FINGERS && (!enabled || [enabled boolValue])) {
+        UITouch *newest = fingers.anyObject;
+        if (newest.phase == UITouchPhaseBegan && newest.timestamp - swipeFirstDown <= VL_SWIPE_LANDING_TIME) {
+            swipeActive = swipeHeld = YES;
+            swipeRemainder = CGPointZero;
+            LiSendKeyboardEvent(VL_GESTURE_SWIPE_KEY, KEY_ACTION_DOWN, 0);
+            // Take back the fingers that already went to the host as touches. F22 is
+            // down first, so the host knows to cancel them rather than treat it as a tap.
+            NSMutableSet *delivered = [swipeFingers mutableCopy];
+            [delivered minusSet:fingers];
+            if (delivered.count > 0) {
+                swipeBypass = YES;
+                [self touchesCancelled:delivered withEvent:event];
+                swipeBypass = NO;
+            }
         }
+    }
+
+    if (swipeHeld) {
+        if (swipeFingers.count < VL_SWIPE_FINGERS) {
+            // The first finger to lift ends the swipe; the rest stay swallowed until all are up.
+            swipeHeld = NO;
+            LiSendKeyboardEvent(VL_GESTURE_SWIPE_KEY, KEY_ACTION_UP, 0);
+        } else if (moved.x != 0 || moved.y != 0) {
+            CGFloat k = VL_SWIPE_GAIN / swipeFingers.count; // average finger travel
+            VLSendScrollDelta(CGPointMake(moved.x * k, moved.y * k), &swipeRemainder);
+        }
+    }
+    if (swipeActive && swipeFingers.count == 0) swipeActive = NO;
+
+    if (!wasActive && !swipeActive) return touches;
+    NSMutableSet *rest = [touches mutableCopy];
+    [rest minusSet:fingers];
+    return rest;
+}
+#endif
+
+- (void)trackpadPinch:(UIPinchGestureRecognizer *)gesture {
+    switch (gesture.state) {
+        case UIGestureRecognizerStateBegan:
+            lastPinchScale = 1.0;
+            pinchRemainder = 0;
+            LiSendKeyboardEvent(VL_GESTURE_PINCH_KEY, KEY_ACTION_DOWN, 0);
+            // fall through
+        case UIGestureRecognizerStateChanged: {
+            // log scale, so spreading and pinching by the same ratio cancel out; 1000 units = e
+            CGFloat v = log(gesture.scale / lastPinchScale) * 1000 + pinchRemainder;
+            lastPinchScale = gesture.scale;
+            short sv = (short)MAX(MIN(trunc(v), SHRT_MAX), SHRT_MIN);
+            pinchRemainder = v - sv;
+            if (sv != 0) LiSendHighResScrollEvent(sv);
+            break;
+        }
+        default:
+            LiSendKeyboardEvent(VL_GESTURE_PINCH_KEY, KEY_ACTION_UP, 0);
+            break;
     }
 }
 
@@ -2195,3 +2344,72 @@ static CGFloat previousRollAngle = 0;
 }
 
 @end
+
+
+#pragma mark - Trackpad touch-down detection
+// iPadOS gives apps no "fingers touched the trackpad" event. But while any finger rests on
+// the trackpad it keeps sending pointer events (digitizer events, IOHIDEvent type 11) even
+// though the pointer doesn't move; a pointer at rest sends nothing. So a run of
+// same-position pointer events shortly after a scroll means the fingers came back down:
+// send F21, and ipad-trackpad.py stops its momentum glide, like on a Mac.
+#import <objc/runtime.h>
+#import <dlfcn.h>
+#import <os/log.h>
+
+typedef struct __IOHIDEvent *VLHIDEventRef;
+static uint32_t (*vl_hidType)(VLHIDEventRef);
+static CFArrayRef (*vl_hidChildren)(VLHIDEventRef);
+static double (*vl_hidFloat)(VLHIDEventRef, uint32_t);
+static CFAbsoluteTime vl_lastScroll;     // last scroll movement sent to the host
+static BOOL vl_stopSent;                 // F21 already sent since that scroll
+static double vl_lastX = NAN, vl_lastY = NAN;
+static int vl_stillCount;
+
+#define VL_SCROLL_STOP_KEY 0x84 // VK_F21
+#define VL_GLIDE_WINDOW 4.0     // the host's glide is over by then
+
+static void VLTrackpadScrolled(void) {
+    vl_lastScroll = CFAbsoluteTimeGetCurrent();
+    vl_stopSent = NO;
+    vl_stillCount = 0;
+}
+
+static void VLTrackpadHIDEvent(VLHIDEventRef ev) {
+    if (!ev || vl_hidType(ev) != 11) return;
+    CFArrayRef kids = vl_hidChildren(ev);
+    if (!kids || CFArrayGetCount(kids) == 0) return;
+    VLHIDEventRef c = (VLHIDEventRef)CFArrayGetValueAtIndex(kids, 0);
+    double x = vl_hidFloat(c, 0xB0000), y = vl_hidFloat(c, 0xB0001);
+    BOOL still = (x == vl_lastX && y == vl_lastY);
+    vl_lastX = x; vl_lastY = y;
+    vl_stillCount = still ? vl_stillCount + 1 : 0;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    // 2 still events in a row: fingers down. Ignore the first ~80 ms after a scroll,
+    // which are the fingers lifting off.
+    if (vl_stillCount >= 2 && !vl_stopSent && now - vl_lastScroll > 0.08 && now - vl_lastScroll < VL_GLIDE_WINDOW) {
+        vl_stopSent = YES;
+        LiSendKeyboardEvent(VL_SCROLL_STOP_KEY, KEY_ACTION_DOWN, 0);
+        LiSendKeyboardEvent(VL_SCROLL_STOP_KEY, KEY_ACTION_UP, 0);
+    }
+}
+
+@interface VLTrackpadTouchTap : NSObject @end
+@implementation VLTrackpadTouchTap
++ (void)load {
+    vl_hidType = dlsym(RTLD_DEFAULT, "IOHIDEventGetType");
+    vl_hidChildren = dlsym(RTLD_DEFAULT, "IOHIDEventGetChildren");
+    vl_hidFloat = dlsym(RTLD_DEFAULT, "IOHIDEventGetFloatValue");
+    Class cls = NSClassFromString(@"UITouchesEvent");
+    SEL sel = NSSelectorFromString(@"_setHIDEvent:");
+    Method m = cls ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!m || !vl_hidType || !vl_hidChildren || !vl_hidFloat) return;
+    IMP orig = method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^(id me, void *ev) {
+        VLTrackpadHIDEvent(ev);
+        ((void (*)(id, SEL, void *))orig)(me, sel, ev);
+    }));
+}
+@end
+
+
+

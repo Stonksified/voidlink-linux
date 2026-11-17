@@ -1,0 +1,13 @@
+{
+  "name": "Personal build shows the Drawing Toolkit (Pencil) settings unlocked",
+  "bundle": "com.maxphilpott.voidlink",
+  "collect": ["vl-trace.log"],
+  "steps": [
+    {"wait": {"vc": "MainFrameViewController"}, "timeout": 30},
+    {"sleep": 2},
+    {"bar": "left", "index": 0},
+    {"sleep": 2},
+    {"shot": "settings"},
+    {"tree": "settings"}
+  ]
+}

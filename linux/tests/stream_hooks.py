@@ -94,6 +94,42 @@ def touch(run, step):
     return {'devices': sorted({e[1] for e in found})}
 
 
+KEY_F22, REL_HWHEEL_HI_RES, REL_WHEEL_HI_RES = 194, 12, 11
+
+
+def swipe3(run, step):
+    """Three fingers swiping left: F22 held, horizontal scrolling in between, and no touches."""
+    mark = recorder.mark()
+    _agent(run, 'touch', fingers=[[500, 400], [600, 400], [700, 400]], to=[[300, 400], [400, 400], [500, 400]],
+           duration=0.4, allowStream=True)
+    time.sleep(1.5)
+    events = recorder.since(mark)
+    summary = sorted({(e[1], e[2], e[3]) for e in events})
+    down = [e for e in events if e[2] == EV_KEY and e[3] == KEY_F22 and e[4] == 1]
+    up = [e for e in events if e[2] == EV_KEY and e[3] == KEY_F22 and e[4] == 0]
+    if not down or not up:
+        raise StepFailed(f'F22 press/release missing ({len(down)}/{len(up)}); saw {summary or "nothing"}')
+    travel = sum(e[4] for e in events if e[2] == host_input.EV_REL and e[3] == REL_HWHEEL_HI_RES
+                 and down[0][0] <= e[0] <= up[-1][0])
+    vertical = sum(e[4] for e in events if e[2] == host_input.EV_REL and e[3] == REL_WHEEL_HI_RES)
+    if abs(travel) < 100:
+        raise StepFailed(f'no horizontal scrolling while F22 was held: {travel}; saw {summary}')
+    touches = [e for e in events if 'Touchscreen' in e[1]]
+    if touches:
+        raise StepFailed(f'{len(touches)} touch events reached the PC during the swipe')
+    return {'hwheel': travel, 'wheel': vertical}
+
+
+def two_fingers_still_touch(run, step):
+    mark = recorder.mark()
+    _agent(run, 'touch', fingers=[[500, 400], [700, 400]], to=[[450, 400], [750, 400]], duration=0.3, allowStream=True)
+    found = _wait_for(mark, lambda e: 'Touchscreen' in e[1], 'the two-finger touch')
+    time.sleep(0.5)
+    if any(e[2] == EV_KEY and e[3] == KEY_F22 for e in recorder.since(mark)):
+        raise StepFailed('two fingers were taken for a swipe')
+    return {'events': len(found)}
+
+
 def gamepad(run, step):
     mark = recorder.mark()
     _agent(run, 'gamepad', action='connect')
