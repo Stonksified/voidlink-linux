@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink finds the PC over mDNS",
+  "name": "Orbit finds the PC over mDNS",
   "bundle": "com.maxphilpott.voidlink",
   "hooks": "stream_hooks.py",
   "steps": [

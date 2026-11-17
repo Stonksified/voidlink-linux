@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink: a three-finger swipe on the screen reaches the PC as F22 + scrolling, not as touches",
+  "name": "Orbit: a three-finger swipe on the screen reaches the PC as F22 + scrolling, not as touches",
   "bundle": "com.maxphilpott.voidlink",
   "hooks": "stream_hooks.py",
   "collect": [

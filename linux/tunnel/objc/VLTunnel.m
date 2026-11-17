@@ -146,11 +146,10 @@ static NSArray *VLAddrList(id self, SEL _cmd) {
     return list;
 }
 
-static void (*origDiscover)(id, SEL);
-static void VLDiscover(id self, SEL _cmd) {
-    origDiscover(self, _cmd);
-    TemporaryHost *host = [self getHost];
-    [host.activeAddressPool removeObject:kLoopback]; // don't persist the tunnel as a host address
+static void (*origRemember)(id, SEL, NSString *);
+static void VLRemember(id self, SEL _cmd, NSString *address) {
+    if ([address isEqualToString:kLoopback]) return; // don't persist the tunnel as a host address
+    origRemember(self, _cmd, address);
 }
 
 static void (*origStreamAppear)(id, SEL, BOOL);
@@ -174,8 +173,8 @@ static void VLSwizzle(Class c, SEL sel, IMP imp, IMP *orig) {
 + (void)load {
     VLSwizzle(NSClassFromString(@"DiscoveryWorker"), @selector(getHostAddressList), (IMP)VLAddrList,
               (IMP *)&origAddrList);
-    VLSwizzle(NSClassFromString(@"DiscoveryWorker"), @selector(discoverHost), (IMP)VLDiscover,
-              (IMP *)&origDiscover);
+    VLSwizzle(NSClassFromString(@"TemporaryHost"), @selector(rememberAddress:), (IMP)VLRemember,
+              (IMP *)&origRemember);
     VLSwizzle(NSClassFromString(@"StreamFrameViewController"), @selector(viewDidAppear:), (IMP)VLStreamAppear,
               (IMP *)&origStreamAppear);
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil

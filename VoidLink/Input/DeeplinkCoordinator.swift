@@ -546,7 +546,7 @@ private enum ShortcutCatalog {
 }
 
 private struct ShortcutTargetUnavailable: LocalizedError {
-    var errorDescription: String? { "This VoidLink shortcut target is no longer available.".localized }
+    var errorDescription: String? { "This Orbit shortcut target is no longer available.".localized }
 }
 
 @available(iOS 16.0, *)
@@ -588,7 +588,7 @@ struct VoidLinkShortcutTargetQuery: EntityQuery {
 
 @available(iOS 16.0, *)
 struct OpenVoidLinkShortcutTarget: OpenIntent {
-    static let title: LocalizedStringResource = "Open VoidLink Target"
+    static let title: LocalizedStringResource = "Open Orbit Target"
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "Streaming Target")
@@ -608,7 +608,7 @@ struct VoidLinkAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenVoidLinkShortcutTarget(),
                     phrases: ["Open \(\.$target) in \(.applicationName)"],
-                    shortTitle: "Open VoidLink Target",
+                    shortTitle: "Open Orbit Target",
                     systemImageName: "play.rectangle")
     }
 }

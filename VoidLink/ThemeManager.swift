@@ -364,11 +364,11 @@ class ThemeManager: NSObject {
     
     @objc static var appPrimaryColor: UIColor {
         return UIColor(
-            red: 0.0,
-            green: 0.48,
-            blue: 1.0,
+            red: 0.482,
+            green: 0.424,
+            blue: 0.965,
             alpha: 1.0
-        ) // #0A84FF
+        ) // #7B6CF6, Orbit's accent
     }
     
     @objc static var appSecondaryColor: UIColor {

@@ -1005,7 +1005,7 @@ static NSMutableSet* hostList;
                                                                       preferredStyle:UIAlertControllerStyleAlert];
 
     [alertController addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = PublicUtils.isTVOS ? @"Enter host IP for VoidLink TV from iPhone/iPad" : @"192.168.0.100 or [2001:db8::1]";
+        textField.placeholder = PublicUtils.isTVOS ? @"Enter host IP for Orbit TV from iPhone/iPad" : @"192.168.0.100 or [2001:db8::1]";
         textField.keyboardType = UIKeyboardTypeASCIICapable;
         textField.autocorrectionType = UITextAutocorrectionTypeNo;
         textField.spellCheckingType = UITextSpellCheckingTypeNo;

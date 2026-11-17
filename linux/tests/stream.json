@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink starts a stream that fills the screen",
+  "name": "Orbit starts a stream that fills the screen",
   "bundle": "com.maxphilpott.voidlink",
   "collect": [
     "vl-trace.log"

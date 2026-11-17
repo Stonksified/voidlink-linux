@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink: input, audio and video all reach their destination in a desktop stream",
+  "name": "Orbit: input, audio and video all reach their destination in a desktop stream",
   "bundle": "com.maxphilpott.voidlink",
   "hooks": "stream_hooks.py",
   "collect": [

@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink starts and shows its host screen",
+  "name": "Orbit starts and shows its host screen",
   "bundle": "com.maxphilpott.voidlink",
   "collect": ["vl-trace.log"],
   "steps": [

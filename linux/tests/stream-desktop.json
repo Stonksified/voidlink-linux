@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink streams the desktop app, which has no prep scripts",
+  "name": "Orbit streams the desktop app, which has no prep scripts",
   "bundle": "com.maxphilpott.voidlink",
   "collect": [
     "vl-trace.log"

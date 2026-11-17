@@ -1,4 +1,7 @@
-# Building VoidLink on Linux
+# Building Orbit on Linux
+
+The Xcode target, Swift module and source folders keep upstream's `VoidLink` names so upstream merges stay clean;
+only the user-facing branding is Orbit.
 
 `xtool dev` only builds SwiftPM projects, and VoidLink is an Xcode project whose Swift and
 Objective-C call each other, so it can't be a SwiftPM package. This directory builds it directly with
@@ -45,8 +48,8 @@ The only upstream source edit is the `VL_LINUX_BUILD` block in `VoidLink/Metal/M
 
 Compared against com.voidlinkextreme.iOS 3.5.12 (550) on the iPad.
 
-- **Drawing Toolkit:** the Pencil settings section and pressure curve are gated on the store's bundle IDs and tied
-  to a paid add-on, so they stay hidden here. They haven't been patched open.
+- **Drawing Toolkit:** gated on the store's bundle IDs and a paid add-on upstream; `IAPManager.swift`,
+  `PublicUtils.swift` and `OnScreenWidgetView.swift` treat a non-store bundle ID as owning the Pencil Pro Pack.
 - **GameSir G8 rumble:** `isProductionBuild` turns it off for this bundle ID.
 
 Installed directly, the app has its own Info.plist, so iOS shows Game Mode: On. In LiveContainer the host's plist
@@ -101,7 +104,7 @@ See the compat library notes for swiftly's toolchain; `swift` won't start on Cac
 VoidLink can't make a system VPN (NetworkExtension needs a paid team), so it embeds Tailscale (`tsnet`, userspace
 WireGuard) and forwards Sunshine's ports (TCP 47984/47989/48010, UDP 47998-48002/48010) from `127.0.0.1` to the PC's
 tailnet address. `objc/VLTunnel.m` swizzles `DiscoveryWorker` so `127.0.0.1` is the last address tried for a paired
-PC (never saved to the host's address pool), asks once to sign in to Tailscale, and shows "Remote tunnel: direct/relayed"
+PC, and `TemporaryHost rememberAddress:` so it's never saved to the host's address pool, asks once to sign in to Tailscale, and shows "Remote tunnel: direct/relayed"
 when a stream goes through it. 127.0.0.1 isn't a private address, so moonlight-common-c streams in remote mode (1024-byte
 packets). Tailscale chooses direct UDP or its HTTPS (TCP 443) relays by itself.
 

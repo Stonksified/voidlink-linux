@@ -1,42 +1,63 @@
-# VoidLink 已上架App Store.
-# VoidLink is available on App Store
-### [https://apps.apple.com/app/voidlink/id6747717070](https://apps.apple.com/cn/app/voidlink/id6747717070)
+<p align="center"><img src="branding/orbit-icon.png" width="128" alt="Orbit icon"></p>
 
-<br>
+# Orbit - a Moonlight fork
 
-# 代码 Coding
-- 代码提交在`Integration`分支。
-- For latest coding commits, go to branch `Integration`.
+Orbit streams games and the desktop from a PC running [Sunshine](https://github.com/LizardByte/Sunshine)
+(or GeForce Experience) to an iPad or iPhone. It is a personal fork of
+[VoidLink](https://github.com/The-Fried-Fish/VoidLink-previously-moonlight-zwm), which is itself a fork of
+[Moonlight for iOS](https://github.com/moonlight-stream/moonlight-ios). Everything VoidLink does, Orbit does too;
+the changes below are what this fork adds.
 
-<br>
+## What's different from VoidLink
 
-# 关于VoidLink. About VoidLink
-- 本项目最初基于开源项目 [moonlight-iOS] fork 而来。在此基础上，True砖家（True Zhuanjia）@ Bilibili 及其他社区开发者对项目进行了大量重构、重新设计与功能扩展，包括全新的用户界面和显著增强的功能特性。<br>我们对 moonlight-iOS 开发者的开创性工作表示衷心感谢。 <br><br>
-- VoidLink was originally forked from the open-source project [moonlight-iOS], but has since been extensively reworked, redesigned, and expanded by True砖家 (True Zhuanjia) @ Bilibili and other community developers. These contributions include a completely new user interface and significant enhancements to the application's functionality.<br>We gratefully acknowledge the foundational work of the moonlight-iOS developers.
+- **New name and look.** Orbit has its own icon, a violet accent colour (`#7B6CF6`) and a simpler About screen
+  that credits both upstream projects.
+- **Built entirely on Linux.** No Mac or Xcode needed: `linux/` builds the Xcode project with the Swift toolchain
+  and a Darwin SDK, replaces Xcode's resource compilers with runtime shims, packages an IPA and signs it.
+  See [linux/README.md](linux/README.md).
+- **Built-in remote tunnel.** Orbit embeds Tailscale (userspace WireGuard), so you can reach your PC from networks
+  that block VPN apps or need a captive-portal login (eduroam and similar), without installing anything else.
+  It is only used when the PC can't be reached directly.
+- **Trackpad gestures.** Trackpad pinches and three-finger swipes on the screen are forwarded to the PC (as held
+  F23/F22 plus scrolling) for a host-side helper to turn back into desktop gestures.
+- **Drawing Toolkit unlocked.** The Pencil settings and pressure curve, a paid add-on in the App Store build, are
+  available in this build.
+- **Fully automated tests.** `linux/test_all.py` installs a test build on a connected iPad and checks start-up,
+  PC discovery, the layout editor, and a real stream: keyboard, mouse, touch, controller, audio and frame rate,
+  read back from the PC.
 
-<br>
+This branch tracks VoidLink's latest `Integration` branch, including its wired (USB) streaming, Shortcuts/deep-link
+targets and orientation lock while streaming.
 
-# App Store 分发一次性收费声明. 
-# Statement on One-Time App Store Distribution Fee. 
-- VoidLink 的 App Store 安装费用用于覆盖通过 Apple 框架进行安全可靠应用分发的成本。同时也支持项目维护者进行持续的开发、维护，以及公众用户访问并下载官方签名版本。感谢您对项目的支持，帮助我们持续改进和优化。<br><br>
-- The App Store fee for VoidLink covers the cost of secure and trusted distribution using Apple's infrastructure. It supports ongoing development, maintenance, and access to the official signed build. Thank you for supporting the project and helping sustain ongoing improvements.  
+## Building and installing
 
- <br>
+    python3 linux/update.py               # build, package and install to the connected device
+    python3 linux/update.py --no-install  # only build: linux/build/release/VoidLink.ipa
+    python3 linux/test_all.py --no-stream # run the tests that don't start a stream on the PC
 
-# 开发者B站号. Developer on Bilibili
+Requirements, signing and the full test list are in [linux/README.md](linux/README.md). The app icon is generated
+by `branding/make_icon.py`.
 
-如果你在用Bilibili， 请关注`True砖家`，了解该fork的最新消息。 <br>
-If you are on Bilibili, subscribe `True砖家` to get the latest news of this fork: <br>
-https://b23.tv/A0F9v7n
+Internally the Xcode target, Swift module and folders keep the `VoidLink` name so that upstream changes merge
+cleanly.
 
-<br>
+## License
 
-# 贡献者 Contributors
-[@TrueZhuangJia](https://github.com/TrueZhuangJia) <br>
-[@All contributors from moonlight-iOS](https://github.com/moonlight-stream/moonlight-ios/graphs/contributors) <br>
-[@stefanilijev97](https://github.com/stefanilijev97/stefanilijev97) <br>
-[@Acaki](https://github.com/Acaki) <br>
-[@seastwood](https://github.com/seastwood) <br>
-[@Danos0100](https://github.com/Danos0100) <br>
-[@xzzpig](https://github.com/xzzpig) <br>
-[@King0fSpace](https://github.com/King0fSpace) <br>
+GPL-3.0, the same as Moonlight and VoidLink. See [LICENSE.txt](LICENSE.txt).
+
+## Credits
+
+Orbit would not exist without these projects and the people behind them.
+
+**Moonlight** - the open-source GameStream client that started it all.
+[moonlight-stream/moonlight-ios](https://github.com/moonlight-stream/moonlight-ios) and
+[moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c), by Cameron Gutman and
+[all Moonlight contributors](https://github.com/moonlight-stream/moonlight-ios/graphs/contributors).
+
+**VoidLink** - the redesigned, heavily extended Moonlight fork Orbit is built on.
+[The-Fried-Fish/VoidLink-previously-moonlight-zwm](https://github.com/The-Fried-Fish/VoidLink-previously-moonlight-zwm),
+by True砖家 (True Zhuanjia) ([@TrueZhuangJia](https://github.com/TrueZhuangJia)) and contributors
+[@stefanilijev97](https://github.com/stefanilijev97), [@Acaki](https://github.com/Acaki),
+[@seastwood](https://github.com/seastwood), [@Danos0100](https://github.com/Danos0100),
+[@xzzpig](https://github.com/xzzpig) and [@King0fSpace](https://github.com/King0fSpace).
+VoidLink is also [on the App Store](https://apps.apple.com/app/voidlink/id6747717070); please support it there.

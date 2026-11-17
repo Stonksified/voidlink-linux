@@ -1,5 +1,5 @@
 {
-  "name": "VoidLink layout editor opens with its storyboard connections intact",
+  "name": "Orbit layout editor opens with its storyboard connections intact",
   "bundle": "com.maxphilpott.voidlink",
   "collect": [
     "vl-trace.log"
