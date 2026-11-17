@@ -148,11 +148,19 @@ def info_plist(src, dest, bundle_id, icons):
         p = plistlib.load(f)
     subs = {'EXECUTABLE_NAME': 'VoidLink', 'PRODUCT_BUNDLE_IDENTIFIER': bundle_id, 'PRODUCT_NAME': 'VoidLink',
             'MARKETING_VERSION': '0.0.1', 'CURRENT_PROJECT_VERSION': '1', 'DEVELOPMENT_LANGUAGE': 'en',
-            'PRODUCT_BUNDLE_PACKAGE_TYPE': 'APPL'}
+            'PRODUCT_BUNDLE_PACKAGE_TYPE': 'APPL',
+            # Deeplink.xcconfig picks this per store bundle ID; xcconfigs aren't read here.
+            'VOIDLINK_DEEPLINK_SCHEME': 'orbit'}
+
+    def var(m):
+        # An empty value can crash at runtime (an empty URL scheme did), so stop the build instead.
+        if m[1] not in subs:
+            sys.exit(f'{src}: no value for ${{{m[1]}}}; add it to info_plist() in linux/package.py')
+        return subs[m[1]]
 
     def expand(v):
         if isinstance(v, str):
-            return re.sub(r'\$[({](\w+)(?::\w+)?[)}]', lambda m: subs.get(m[1], ''), v)
+            return re.sub(r'\$[({](\w+)(?::\w+)?[)}]', var, v)
         if isinstance(v, list):
             return [expand(x) for x in v]
         if isinstance(v, dict):
